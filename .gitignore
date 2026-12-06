@@ -4,3 +4,6 @@ build/
 simdisk/
 sertest_*.log
 sertest_*_wire.txt
+chantest_*.log
+chantest_*_wire.txt
+__pycache__/
