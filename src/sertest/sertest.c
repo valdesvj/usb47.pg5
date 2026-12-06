@@ -16,6 +16,9 @@
  *   MULTI               one write of three lines (the id byte only at the start of a write)
  *   CHAN n text         text on output channel n (0..10)
  *   PRINTF              SERIO_SEND_PRINTF 1, a printf, the switch put back
+ *   PRINTFOFF           SERIO_SEND_PRINTF 0, a printf, the switch put back (where does printf go while it is off?)
+ *   INPEEK n            input channel n (0..10): LINE_READY, LINE_LENGTH, then usb_serial_read_line(n): n, overflow
+ *                       and the first bytes in hexadecimal (can a program read channels 0 and 1, and 4..10?)
  *   LCD 0|1, KEYS 0|1   SERIO_SEND_LCD, SERIO_SEND_KEYS
  *   PATTERN, SCREEN     a known full-screen pattern (checked pixel for pixel on the PC), or the status screen
  *   NO77 0|1            1: key 77 is only logged, no redraw ("without that redraw, L alone sends nothing")
@@ -333,6 +336,26 @@ static void command(int ch, char *s) {
     usb_serial_ioctl(SERIO_SEND_PRINTF, w);
     say(ch, "PRINTF was=%d set1->%d now=%d", w, r, io(SERIO_SEND_PRINTF));
     logline("PRINTF was=%d", w);
+  } else if (!strcmp(s, "PRINTFOFF")) {
+    int w = io(SERIO_SEND_PRINTF);
+    int r = usb_serial_ioctl(SERIO_SEND_PRINTF, 0);
+    printf("PRINTF off %d\n", 43);
+    fflush(stdout);
+    sys_delay(100);
+    usb_serial_ioctl(SERIO_SEND_PRINTF, w);
+    say(ch, "PRINTFOFF was=%d set0->%d now=%d", w, r, io(SERIO_SEND_PRINTF));
+    logline("PRINTFOFF was=%d", w);
+  } else if (!strcmp(s, "INPEEK")) {
+    int c = (int)a, ready = usb_serial_ioctl(SERIO_LINE_READY, c), len = usb_serial_ioctl(SERIO_LINE_LENGTH, c);
+    uint8_t ovf = 0;
+    memset(inb, 0, sizeof inb);
+    int n = usb_serial_read_line((uint8_t)c, inb, bufsz, &ovf);
+    char hex[2 * 24 + 1];
+    int h = 0;
+    for (int i = 0; i < n && i < 24; i++) h += sprintf(hex + h, "%02x", inb[i]);
+    hex[h] = 0;
+    say(ch, "INPEEK ch=%d ready=%d len=%d n=%d ovf=%d head=%s", c, ready, len, n, ovf, h ? hex : "-");
+    logline("INPEEK ch=%d ready=%d len=%d n=%d", c, ready, len, n);
   } else if (!strcmp(s, "LCD")) say(ch, "LCD %d -> %d", (int)a, usb_serial_ioctl(SERIO_SEND_LCD, (int)a));
   else if (!strcmp(s, "KEYS")) say(ch, "KEYS %d -> %d", (int)a, usb_serial_ioctl(SERIO_SEND_KEYS, (int)a));
   else if (!strcmp(s, "PATTERN")) { pattern = 1; draw(); say(ch, "PATTERN on"); }

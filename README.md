@@ -39,3 +39,23 @@ calculator's own log to `/SERTEST.TXT`.
 
 The PC simulator: `make sertest-sim` (build/sertest/sim: a pseudo-terminal as the port, the console as the sheet
 says it, its choices for the unknowns set by environment variables); `make sertest-test` runs sertest.py against it.
+
+## CHANTEST: every channel both ways, from a program's side
+
+SERTEST 1.1 adds `INPEEK n` (LINE_READY, LINE_LENGTH and `usb_serial_read_line` on any channel 0..10) and `PRINTFOFF`
+(a printf with SERIO_SEND_PRINTF off). `tools/chantest.py` sends a line on channels 0, 1, 4, 5 and 10 and asks the
+program what it can read, writes on channels 0 and 1, and calls printf with the switch on and off, all twice: with
+DMCP's streams (LCD rows, key reports, printf) off, then on.
+
+    make sertest                                      # SERTEST.pg5 1.1, loaded and run on the calculator
+    python3 tools/chantest.py /dev/ttyACM0            # about 30 s, nothing to press; QUIT puts the settings back
+
+Measured on the DM42n with DMCP5 3.58 (2026-12-06), the same with the streams off and on:
+
+| Channel | PC to program | Program to PC |
+|---|---|---|
+| 0 | never reaches the program; DMCP answers V | arrives |
+| 1 | read by the program, bytes unchanged, lines in order | arrives, whatever SERIO_SEND_PRINTF is |
+| 4, 5, 10 | dropped | arrives |
+
+printf goes out on channel 1 only while SERIO_SEND_PRINTF is on; with it off, nothing reaches the wire.
